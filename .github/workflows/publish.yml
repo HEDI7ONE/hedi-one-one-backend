@@ -1,0 +1,54 @@
+name: Publish Packages
+
+# Triggered when a version tag (e.g. v1.2.3) is pushed to the backend-repo.
+# Builds and publishes @bluecollar/types and @bluecollar/sdk to npm.
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish:
+    name: Build and publish shared packages
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write  # Required for npm provenance
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js with npm registry
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: "https://registry.npmjs.org"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build @hedi-one-one/types
+        run: pnpm --filter @hedi-one-one/types build
+
+      - name: Build @hedi-one-one/sdk
+        run: pnpm --filter @hedi-one-one/sdk build
+
+      - name: Publish @hedi-one-one/types
+        working-directory: packages/types
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish @hedi-one-one/sdk
+        working-directory: packages/sdk
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

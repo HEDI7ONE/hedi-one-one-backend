@@ -1,0 +1,88 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hedi-one-one}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-staging-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-hedi-one-one_staging}
+    volumes:
+      - db_staging_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-hedi-one-one} -d ${POSTGRES_DB:-hedi-one-one_staging}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - staging
+
+  api:
+    build:
+      context: .
+      dockerfile: packages/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - packages/api/.env.staging
+    environment:
+      NODE_ENV: staging
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hedi-one-one}:${POSTGRES_PASSWORD:-staging-change-me}@db:5432/${POSTGRES_DB:-hedi-one-one_staging}
+    expose:
+      - '3000'
+    ports:
+      - '3000:3000'
+    command: ['sh', '-c', 'npx prisma migrate deploy && node dist/index.js']
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3000/health || exit 1']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    networks:
+      - staging
+
+  app:
+    build:
+      context: .
+      dockerfile: packages/app/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://api:3000/api}
+        NEXT_PUBLIC_STELLAR_NETWORK: ${NEXT_PUBLIC_STELLAR_NETWORK:-TESTNET}
+        NEXT_PUBLIC_MARKET_CONTRACT_ID: ${NEXT_PUBLIC_MARKET_CONTRACT_ID:-}
+        NEXT_PUBLIC_REGISTRY_CONTRACT_ID: ${NEXT_PUBLIC_REGISTRY_CONTRACT_ID:-}
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: staging
+      PORT: 3001
+    expose:
+      - '3001'
+    ports:
+      - '3001:3001'
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    networks:
+      - staging
+
+volumes:
+  db_staging_data:
+
+networks:
+  staging:
+    driver: bridge

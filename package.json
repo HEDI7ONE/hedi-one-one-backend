@@ -1,0 +1,21 @@
+{
+  "name": "hedi-one-one-backend",
+  "version": "1.0.0",
+  "description": "HEDI-ONE-ONE backend — API, shared types/SDK, infrastructure",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter @hedi-one-one/api dev",
+    "build": "pnpm --filter @hedi-one-one/types build && pnpm --filter @hedi-one-one/sdk build && pnpm --filter @hedi-one-one/api build",
+    "test": "pnpm --filter @hedi-one-one/api test",
+    "lint": "pnpm --filter @hedi-one-one/api lint",
+    "type-check": "pnpm --filter @hedi-one-one/types type-check && pnpm --filter @hedi-one-one/api exec tsc --noEmit",
+    "migrate": "pnpm --filter @hedi-one-one/api migrate",
+    "seed": "pnpm --filter @hedi-one-one/api seed",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  },
+  "license": "MIT"
+}
